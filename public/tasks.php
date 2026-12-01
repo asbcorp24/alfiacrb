@@ -8,8 +8,8 @@ if (is_post()) {
     if ($action==='create') {
         $title=trim((string)($_POST['title']??''));
         $due=trim((string)($_POST['due_at']??''));
-        $dt=$due!==''?DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i',$due):null;
-        if ($title==='' || ($due!=='' && (!$dt || $dt->format('Y-m-d\\TH:i')!==$due))) $error='Некорректное название или дата.';
+        $dt=$due!==''?DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$due):null;
+        if ($title==='' || ($due!=='' && (!$dt || $dt->format('Y-m-d\TH:i')!==$due))) $error='Некорректное название или дата.';
         else {
             $q=db()->prepare('INSERT INTO tasks (title,due_at,assigned_user_id) VALUES (?,?,?)');
             $q->execute([$title,$dt? $dt->format('Y-m-d H:i:s'):null,user()['id']]);
