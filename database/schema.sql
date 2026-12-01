@@ -1,0 +1,120 @@
+CREATE TABLE IF NOT EXISTS users (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(150) NOT NULL,
+ email VARCHAR(190) NOT NULL UNIQUE,
+ password_hash VARCHAR(255) NOT NULL,
+ role ENUM('admin','manager') NOT NULL DEFAULT 'manager',
+ active TINYINT(1) NOT NULL DEFAULT 1,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS contacts (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(190) NOT NULL,
+ email VARCHAR(190) NULL,
+ phone VARCHAR(60) NULL,
+ company VARCHAR(190) NULL,
+ notes TEXT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ INDEX idx_contacts_name (name),
+ INDEX idx_contacts_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS pipeline_stages (
+ id TINYINT UNSIGNED PRIMARY KEY,
+ title VARCHAR(100) NOT NULL,
+ sort_order TINYINT UNSIGNED NOT NULL UNIQUE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO pipeline_stages (id,title,sort_order) VALUES
+(1,'Новое обращение',1),(2,'В работе',2),(3,'КП отправлено',3),
+(4,'Договор',4),(5,'Оплата',5),(6,'Закрыто',6);
+
+CREATE TABLE IF NOT EXISTS deals (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ contact_id BIGINT UNSIGNED NOT NULL,
+ title VARCHAR(255) NOT NULL,
+ stage_id TINYINT UNSIGNED NOT NULL DEFAULT 1,
+ assigned_user_id BIGINT UNSIGNED NULL,
+ source VARCHAR(30) NOT NULL DEFAULT 'manual',
+ amount DECIMAL(14,2) NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE RESTRICT,
+ FOREIGN KEY (stage_id) REFERENCES pipeline_stages(id),
+ FOREIGN KEY (assigned_user_id) REFERENCES users(id) ON DELETE SET NULL,
+ INDEX idx_deals_stage (stage_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS tasks (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ deal_id BIGINT UNSIGNED NULL,
+ contact_id BIGINT UNSIGNED NULL,
+ assigned_user_id BIGINT UNSIGNED NULL,
+ title VARCHAR(255) NOT NULL,
+ due_at DATETIME NULL,
+ is_done TINYINT(1) NOT NULL DEFAULT 0,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY (deal_id) REFERENCES deals(id) ON DELETE SET NULL,
+ FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE SET NULL,
+ FOREIGN KEY (assigned_user_id) REFERENCES users(id) ON DELETE SET NULL,
+ INDEX idx_tasks_due (is_done,due_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS channels (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ type ENUM('instagram','telegram_bot','telegram_user','email') NOT NULL,
+ label VARCHAR(190) NOT NULL,
+ is_enabled TINYINT(1) NOT NULL DEFAULT 0,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS contact_identities (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ contact_id BIGINT UNSIGNED NOT NULL,
+ channel_id BIGINT UNSIGNED NOT NULL,
+ external_id VARCHAR(255) NOT NULL,
+ display_name VARCHAR(190) NULL,
+ avatar_url TEXT NULL,
+ FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE CASCADE,
+ FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE CASCADE,
+ UNIQUE KEY uniq_identity (channel_id,external_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS conversations (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ contact_id BIGINT UNSIGNED NOT NULL,
+ channel_id BIGINT UNSIGNED NOT NULL,
+ external_id VARCHAR(255) NULL,
+ deal_id BIGINT UNSIGNED NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY (contact_id) REFERENCES contacts(id) ON DELETE RESTRICT,
+ FOREIGN KEY (channel_id) REFERENCES channels(id) ON DELETE RESTRICT,
+ FOREIGN KEY (deal_id) REFERENCES deals(id) ON DELETE SET NULL,
+ INDEX idx_conversations_contact (contact_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS messages (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ conversation_id BIGINT UNSIGNED NOT NULL,
+ external_id VARCHAR(255) NULL,
+ direction ENUM('incoming','outgoing') NOT NULL,
+ body LONGTEXT NULL,
+ subject VARCHAR(500) NULL,
+ sent_at DATETIME NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
+ INDEX idx_messages_conversation (conversation_id,sent_at),
+ UNIQUE KEY uniq_message_external (conversation_id,external_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS attachments (
+ id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+ message_id BIGINT UNSIGNED NOT NULL,
+ filename VARCHAR(255) NOT NULL,
+ storage_path VARCHAR(500) NOT NULL,
+ mime_type VARCHAR(160) NULL,
+ size_bytes BIGINT UNSIGNED NULL,
+ FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
